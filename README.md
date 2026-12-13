@@ -1,4 +1,8 @@
-# ZeroShare
+<p align="center">
+  <img src="assets/images/zeroshare_store_256.png" alt="ZeroShare" width="160" height="160">
+</p>
+
+<h1 align="center">ZeroShare</h1>
 
 Share your **M5Stack Cardputer Zero**'s files over the local network, straight
 from a browser. No login, nothing to install on the other device.
