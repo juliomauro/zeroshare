@@ -1,0 +1,10 @@
+# Build + packaging output
+/build/
+/dist/
+/.cache/
+
+# Fetched, pinned third-party binary (see scripts/fetch-filebrowser.sh)
+/third_party/filebrowser/
+
+# macOS
+.DS_Store
