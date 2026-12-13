@@ -33,7 +33,7 @@ cmake --workflow --preset cp0-cross-package
 Or push a tag and let CI build + release it:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
 ## Submission channels
@@ -45,7 +45,7 @@ git tag v0.1.0 && git push origin v0.1.0
 2. **CLI `czdev`** (from the CardputerZero/AppBuilder repo):
    ```bash
    ./czdev login
-   ./czdev publish --deb dist/ZeroShare_0.1.0_rev1_arm64.deb
+   ./czdev publish --deb dist/ZeroShare_0.2.0_rev1_arm64.deb
    ```
 
 Package names are first-come, first-served by GitHub login.

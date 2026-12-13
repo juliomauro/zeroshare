@@ -2,7 +2,7 @@
   "app_name": "ZeroShare",
   "package_name": "zeroshare",
   "bin_name": "zeroshare",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Share your Cardputer Zero's files over the local network from a browser, no login.",
 
   "store": {
