@@ -104,12 +104,88 @@ void renderScreen(zs::Framebuffer& fb, const std::string& url, const zs::Qr& qr)
     zs::drawText(fb, rx, 90, "or open the", kGray, 1);
     zs::drawText(fb, rx, 102, "URL above in", kGray, 1);
     zs::drawText(fb, rx, 114, "a browser.", kGray, 1);
-    zs::drawText(fb, rx, 138, "Press ESC to stop", kGreen, 1);
 
+    // Bottom navigation bar.
+    zs::drawText(fb, 12, 160, "H", kGreen, 1);
+    zs::drawText(fb, 24, 160, "Help", kGray, 1);
+    zs::drawText(fb, 72, 160, "A", kGreen, 1);
+    zs::drawText(fb, 84, 160, "About", kGray, 1);
+    zs::drawText(fb, 140, 160, "ESC", kGreen, 1);
+    zs::drawText(fb, 172, 160, "Stop", kGray, 1);
     zs::drawText(fb, W - zs::textWidth("v" ZS_VERSION, 1) - 6, 160, "v" ZS_VERSION, kGray, 1);
 
     fb.present();
 }
+
+// Shared header for the Help / About sub-screens: green bar + title.
+void drawHeader(zs::Framebuffer& fb, const char* title) {
+    fb.clear(kBg);
+    fb.fillRect(0, 0, fb.width(), 3, kGreen);
+    zs::drawText(fb, 12, 10, title, kWhite, 2);
+    const int sub = 12 + zs::textWidth(title, 2) + 8;
+    zs::drawText(fb, sub, 16, "ZeroShare", kGray, 1);
+}
+
+// Draw successive left-aligned lines; a line prefixed with '>' is an accent row.
+void drawLines(zs::Framebuffer& fb, int x, int y0, int step, const char* const* lines,
+               int count) {
+    int y = y0;
+    for (int i = 0; i < count; ++i) {
+        const char* line = lines[i];
+        if (line[0] == '\0') {
+            y += step / 2; // blank spacer line
+            continue;
+        }
+        if (line[0] == '>') {
+            zs::drawText(fb, x, y, line + 1, kGreen, 1);
+        } else {
+            zs::drawText(fb, x, y, line, kGray, 1);
+        }
+        y += step;
+    }
+}
+
+void renderHelp(zs::Framebuffer& fb) {
+    drawHeader(fb, "Help");
+    static const char* const lines[] = {
+        ">1. Scan the QR code, or type the",
+        "   printed URL on your phone or PC.",
+        ">2. A web file manager opens in",
+        "   the browser (no login needed).",
+        ">3. Browse, download and upload",
+        "   files, then close when done.",
+        "",
+        "Serves your home folder by default.",
+        "Use only on networks you trust.",
+    };
+    drawLines(fb, 12, 40, 13, lines, sizeof(lines) / sizeof(lines[0]));
+    zs::drawText(fb, 12, 160, "ESC", kGreen, 1);
+    zs::drawText(fb, 44, 160, "Back", kGray, 1);
+    fb.present();
+}
+
+void renderAbout(zs::Framebuffer& fb) {
+    drawHeader(fb, "About");
+    static const char* const lines[] = {
+        ">ZeroShare v" ZS_VERSION,
+        "On-demand LAN file share for the",
+        "M5Stack Cardputer Zero.",
+        "",
+        "Author:  Oruam Oliuj",
+        "License: MIT",
+        "",
+        ">Built on",
+        "File Browser (MIT)",
+        "Nayuki QR generator (MIT)",
+        "font8x8 (public domain)",
+    };
+    drawLines(fb, 12, 40, 11, lines, sizeof(lines) / sizeof(lines[0]));
+    zs::drawText(fb, 12, 160, "ESC", kGreen, 1);
+    zs::drawText(fb, 44, 160, "Back", kGray, 1);
+    fb.present();
+}
+
+enum class Screen { Home, Help, About };
 
 } // namespace
 
@@ -147,22 +223,64 @@ int main() {
 
     zs::Framebuffer fb;
     const bool haveScreen = fb.open("/dev/fb0");
-    if (haveScreen) {
-        renderScreen(fb, url, qr);
-    } else {
+    if (!haveScreen) {
         std::fprintf(stderr, "zeroshare: no framebuffer; serving headless\n");
     }
 
-    zs::QuitWatcher keys;
+    zs::KeyWatcher keys;
     keys.open();
+
+    Screen screen = Screen::Home;
+    bool dirty = true; // force the first render
 
     const timespec tick{0, 60 * 1000 * 1000}; // 60 ms
     while (!g_quit.load()) {
-        if (keys.quitRequested()) {
+        switch (keys.poll()) {
+            case zs::Key::Quit:
+                g_quit.store(true);
+                break;
+            case zs::Key::Back:
+                if (screen == Screen::Home) {
+                    g_quit.store(true);
+                } else {
+                    screen = Screen::Home;
+                    dirty = true;
+                }
+                break;
+            case zs::Key::Help:
+                if (screen != Screen::Help) {
+                    screen = Screen::Help;
+                    dirty = true;
+                }
+                break;
+            case zs::Key::About:
+                if (screen != Screen::About) {
+                    screen = Screen::About;
+                    dirty = true;
+                }
+                break;
+            case zs::Key::None:
+                break;
+        }
+        if (g_quit.load()) {
             break;
         }
         if (!zs::filebrowserAlive(server)) {
             break; // server exited on its own
+        }
+        if (dirty && haveScreen) {
+            switch (screen) {
+                case Screen::Home:
+                    renderScreen(fb, url, qr);
+                    break;
+                case Screen::Help:
+                    renderHelp(fb);
+                    break;
+                case Screen::About:
+                    renderAbout(fb);
+                    break;
+            }
+            dirty = false;
         }
         ::nanosleep(&tick, nullptr);
     }

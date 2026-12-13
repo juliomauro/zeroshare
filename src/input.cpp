@@ -27,13 +27,27 @@ bool hasKeyboard(int fd) {
     return has(KEY_ESC) || has(KEY_GRAVE) || has(KEY_Q) || has(KEY_ENTER);
 }
 
-bool isQuitKey(uint16_t code) {
-    return code == KEY_ESC || code == KEY_GRAVE || code == KEY_Q || code == KEY_BACKSPACE;
+// Map a raw evdev key code to a logical UI key (Key::None if we ignore it).
+Key logicalKey(uint16_t code) {
+    switch (code) {
+        case KEY_H:
+            return Key::Help;
+        case KEY_A:
+            return Key::About;
+        case KEY_Q:
+            return Key::Quit;
+        case KEY_ESC:
+        case KEY_GRAVE:
+        case KEY_BACKSPACE:
+            return Key::Back;
+        default:
+            return Key::None;
+    }
 }
 
 } // namespace
 
-QuitWatcher::~QuitWatcher() {
+KeyWatcher::~KeyWatcher() {
     for (int fd : fds_) {
         if (fd >= 0) {
             ::close(fd);
@@ -41,7 +55,7 @@ QuitWatcher::~QuitWatcher() {
     }
 }
 
-void QuitWatcher::open() {
+void KeyWatcher::open() {
     DIR* dir = ::opendir("/dev/input");
     if (!dir) {
         return;
@@ -65,16 +79,19 @@ void QuitWatcher::open() {
     ::closedir(dir);
 }
 
-bool QuitWatcher::quitRequested() {
+Key KeyWatcher::poll() {
     input_event ev{};
     for (int fd : fds_) {
         while (::read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
-            if (ev.type == EV_KEY && ev.value == 1 && isQuitKey(ev.code)) {
-                return true;
+            if (ev.type == EV_KEY && ev.value == 1) {
+                const Key k = logicalKey(ev.code);
+                if (k != Key::None) {
+                    return k;
+                }
             }
         }
     }
-    return false;
+    return Key::None;
 }
 
 } // namespace zs
